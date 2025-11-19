@@ -1,0 +1,153 @@
+############### ESP32 Audio Kit v2.2 Voice Assistant Package ################
+# Includes:
+# - AC101 codec input/output
+# - Wake word using MicroWakeWord
+# - Media Player
+# - Hardware volume button support (K3–K8)
+#############################################################################
+
+substitutions:
+  device_name: esp32-audio-kit
+
+#############################################################################
+# Base Config
+#############################################################################
+
+esp32:
+  board: esp-wrover-kit
+  framework:
+    type: esp-idf
+
+logger:
+api:
+wifi:
+
+#############################################################################
+# Wake Word + Voice Assistant
+#############################################################################
+
+micro_wake_word:
+  model: alexa
+  on_wake_word_detected:
+    - homeassistant.service:
+        service: assist_pipeline.run
+        data:
+          start_listening: true
+
+voice_assistant:
+  id: va
+  microphone: ac101_mic
+  speaker: ac101_speaker
+  use_wake_word: true
+  wake_word: micro_wake_word
+  auto_gain: true
+  noise_suppression_level: high
+  vad_threshold: 2.0
+
+#############################################################################
+# AC101 Codec (mic + aux output)
+#############################################################################
+
+i2c:
+  sda: 33
+  scl: 32
+  frequency: 400kHz
+
+i2s_audio:
+  i2s_lrclk_pin: 25
+  i2s_bclk_pin: 27
+
+ac101:
+  id: ac101_codec
+
+microphone:
+  - platform: ac101
+    id: ac101_mic
+    channel: left
+
+speaker:
+  - platform: ac101
+    id: ac101_speaker
+    mode: line   # AUX/Line-out mode
+
+#############################################################################
+# Media Player
+#############################################################################
+
+media_player:
+  - platform: voice_assistant
+    name: "${device_name} Media"
+    id: media_out
+
+#############################################################################
+# Hardware Buttons (K3–K8 on schematic)
+# Buttons (from schematic):
+# K3 = IO36
+# K4 = IO39
+# K5 = IO34
+# K6 = IO35 (often KEY_AD analog)
+# K7 = IO13
+# K8 = IO14
+#############################################################################
+
+binary_sensor:
+  # Volume Up (K3)
+  - platform: gpio
+    id: vol_up_button
+    pin:
+      number: 36
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - media_player.volume_up: media_out
+
+  # Volume Down (K4)
+  - platform: gpio
+    id: vol_down_button
+    pin:
+      number: 39
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - media_player.volume_down: media_out
+
+  # Play/Pause (K5)
+  - platform: gpio
+    id: play_pause_button
+    pin:
+      number: 34
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - media_player.toggle: media_out
+
+  # Next Track (K7)
+  - platform: gpio
+    id: next_button
+    pin:
+      number: 13
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - media_player.next: media_out
+
+  # Previous Track (K8)
+  - platform: gpio
+    id: prev_button
+    pin:
+      number: 14
+      inverted: true
+      mode: INPUT_PULLUP
+    on_press:
+      - media_player.previous: media_out
+
+#############################################################################
+# Optional status LED
+#############################################################################
+
+status_led:
+  pin: 22
+
+#############################################################################
+# END PACKAGE
+#############################################################################
