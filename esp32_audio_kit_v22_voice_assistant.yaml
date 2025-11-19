@@ -1,16 +1,12 @@
 ############### ESP32 Audio Kit v2.2 Voice Assistant Package ################
-# Includes:
-# - AC101 codec input/output
-# - Wake word using MicroWakeWord
-# - Media Player
-# - Hardware volume button support (K3–K8)
+# Fixed order: AC101 + microphone + speaker MUST come before voice_assistant
 #############################################################################
 
 substitutions:
   device_name: esp32-audio-kit
 
 #############################################################################
-# Base Config
+# Base
 #############################################################################
 
 esp32:
@@ -23,29 +19,7 @@ api:
 wifi:
 
 #############################################################################
-# Wake Word + Voice Assistant
-#############################################################################
-
-micro_wake_word:
-  model: alexa
-  on_wake_word_detected:
-    - homeassistant.service:
-        service: assist_pipeline.run
-        data:
-          start_listening: true
-
-voice_assistant:
-  id: va
-  microphone: ac101_mic
-  speaker: ac101_speaker
-  use_wake_word: true
-  wake_word: micro_wake_word
-  auto_gain: true
-  noise_suppression_level: high
-  vad_threshold: 2.0
-
-#############################################################################
-# AC101 Codec (mic + aux output)
+# AC101 Codec FIRST (mic + speaker)
 #############################################################################
 
 i2c:
@@ -68,10 +42,10 @@ microphone:
 speaker:
   - platform: ac101
     id: ac101_speaker
-    mode: line   # AUX/Line-out mode
+    mode: line   # AUX output
 
 #############################################################################
-# Media Player
+# Media Player (depends on speaker)
 #############################################################################
 
 media_player:
@@ -80,18 +54,33 @@ media_player:
     id: media_out
 
 #############################################################################
-# Hardware Buttons (K3–K8 on schematic)
-# Buttons (from schematic):
-# K3 = IO36
-# K4 = IO39
-# K5 = IO34
-# K6 = IO35 (often KEY_AD analog)
-# K7 = IO13
-# K8 = IO14
+# Wake Word + Voice Assistant (depends on microphone & speaker)
+#############################################################################
+
+micro_wake_word:
+  model: alexa
+  on_wake_word_detected:
+    - homeassistant.service:
+        service: assist_pipeline.run
+        data:
+          start_listening: true
+
+voice_assistant:
+  id: va
+  microphone: ac101_mic
+  speaker: ac101_speaker
+  use_wake_word: true
+  wake_word: micro_wake_word
+  auto_gain: true
+  noise_suppression_level: high
+  vad_threshold: 2.0
+
+#############################################################################
+# Hardware Buttons
 #############################################################################
 
 binary_sensor:
-  # Volume Up (K3)
+  # Volume Up (K3 → IO36)
   - platform: gpio
     id: vol_up_button
     pin:
@@ -101,7 +90,7 @@ binary_sensor:
     on_press:
       - media_player.volume_up: media_out
 
-  # Volume Down (K4)
+  # Volume Down (K4 → IO39)
   - platform: gpio
     id: vol_down_button
     pin:
@@ -111,7 +100,7 @@ binary_sensor:
     on_press:
       - media_player.volume_down: media_out
 
-  # Play/Pause (K5)
+  # Play/Pause (K5 → IO34)
   - platform: gpio
     id: play_pause_button
     pin:
@@ -121,7 +110,7 @@ binary_sensor:
     on_press:
       - media_player.toggle: media_out
 
-  # Next Track (K7)
+  # Next Track (K7 → IO13)
   - platform: gpio
     id: next_button
     pin:
@@ -131,7 +120,7 @@ binary_sensor:
     on_press:
       - media_player.next: media_out
 
-  # Previous Track (K8)
+  # Previous Track (K8 → IO14)
   - platform: gpio
     id: prev_button
     pin:
@@ -142,12 +131,8 @@ binary_sensor:
       - media_player.previous: media_out
 
 #############################################################################
-# Optional status LED
+# Optional LED
 #############################################################################
 
 status_led:
   pin: 22
-
-#############################################################################
-# END PACKAGE
-#############################################################################
